@@ -35,7 +35,7 @@ const labels = [
   "Sunday",
 ];
 const cats = { work: "Work", health: "Health", fun: "Personal" };
-const colors = { work: "#235eb5", health: "#007757", fun: "#865229" };
+const colors = { work: "#69b1ff", health: "#ff637d", fun: "#bc88f6" };
 const dateText = (s: string) =>
   dt(s).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 function fresh(d: string, id = uid()): Slot {
@@ -355,6 +355,7 @@ function Planner({ today }: { today: string }) {
                         style={
                           {
                             "--tone": colors[a.category],
+                            "--duration": end - start + "px",
                             top: Math.min(start, 1409),
                             height: Math.max(end - start - 3, 29),
                             left: "calc(" + (lane * 100) / cols + "% + 2px)",
