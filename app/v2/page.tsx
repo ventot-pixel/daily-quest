@@ -131,12 +131,22 @@ function App({ initial }: { initial: Data }) {
     [expanded, expand] = useState(""),
     [modal, show] = useState<Dialog>(),
     [selected, select] = useState<Quest>(),
-    [notice, say] = useState(""),
+    [notice, setNotice] = useState<{ text: string; transient: boolean }>(),
     [pack, setPack] = useState<Pack>({}),
     [photos, setPhotos] = useState<Photo[]>([]),
     [index, at] = useState(0),
     [warmIndex, warming] = useState(0),
     [focus, focusTo] = useState(0);
+  function say(text: string, transient = false) {
+    setNotice({ text, transient });
+  }
+  useEffect(() => {
+    if (!notice?.transient) return;
+    const timeout = window.setTimeout(() => {
+      setNotice((current) => current === notice ? undefined : current);
+    }, 2500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
   const last = useRef("");
   const profile = db.profile,
     history = db.history,
@@ -1129,7 +1139,7 @@ function App({ initial }: { initial: Data }) {
               const next = revise(db, tasks, today);
               if (commit(next)) {
                 close();
-                say(q.isActive ? "Quest saved" : "Removed from schedule");
+                say(q.isActive ? "Quest saved" : "Removed from schedule", true);
               }
             }}
           />
@@ -1365,7 +1375,7 @@ function App({ initial }: { initial: Data }) {
             save={(tasks) => {
               if (patch({ tasks })) {
                 close();
-                say("Schedule updated");
+                say("Schedule updated", true);
               }
             }}
           />
@@ -1389,9 +1399,12 @@ function App({ initial }: { initial: Data }) {
         </Sheet>
       )}
       {notice && (
-        <button id="toast" role="status" onClick={() => say("")}>
-          {notice} · Dismiss
-        </button>
+        <div id="toast">
+          <span role="status">{notice.text}</span>
+          <button type="button" onClick={() => setNotice(undefined)}>
+            Dismiss
+          </button>
+        </div>
       )}
     </div>
   );
