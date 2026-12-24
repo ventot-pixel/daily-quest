@@ -41,6 +41,8 @@ export async function GET(req: Request) {
 }
 export async function PUT(req: Request) {
   if (!authorized(req)) return reply(403);
+  // Older clients strip checklists on write. Preserve their local edits until reload.
+  if (req.headers.get("x-dq-format") !== "2") return reply(426);
   const rev = req.headers.get("x-revision");
   if (!rev) return reply(428);
   const data = await req.arrayBuffer();

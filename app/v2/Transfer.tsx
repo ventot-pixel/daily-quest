@@ -29,9 +29,9 @@ export default function Transfer({
     <>
       <h3>Automatic schedule sync</h3>
       <p>
-        Keep your schedule in sync with your Mac. Only schedule fields are
-        encrypted and saved to private Vercel storage. Photos, notes, health
-        logs and checkmarks stay here.
+        Keep your schedule in sync with your Mac. Your schedule, subquests and
+        seven days of checkmarks sync through encrypted storage. Photos, notes,
+        health logs and older history stay here.
       </p>
       {sync.active ? (
         <>

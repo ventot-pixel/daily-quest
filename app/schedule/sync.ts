@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { type Slot, parseWeek, same, describe } from "./transfer";
+import { type Slot, slot, same, describe } from "./transfer";
 
+import { parseSync, reconcile, type Mark } from "./checklist";
 const endpoint = "/api/schedule";
 const encode = new TextEncoder();
 const hex = (bytes: ArrayBuffer) =>
@@ -66,7 +67,7 @@ async function exchange(s: Session, start = false) {
     throw Error("Connect your iPhone first. Your local copy is safe.");
   else if (res.status === 200) {
     const raw = new Uint8Array(await res.arrayBuffer());
-    remote = parseWeek(
+    remote = parseSync(
       new TextDecoder().decode(
         await crypto.subtle.decrypt(
           { name: "AES-GCM", iv: raw.slice(0, 12) },
@@ -93,7 +94,7 @@ async function exchange(s: Session, start = false) {
         ...init,
         method: "PUT",
         keepalive: raw.byteLength < 60000,
-        headers: { authorization, "x-revision": rev },
+        headers: { authorization, "x-revision": rev, "x-dq-format": "2" },
         body: new Blob([iv, raw]),
       });
       if (!r.ok)
@@ -107,7 +108,101 @@ async function exchange(s: Session, start = false) {
   };
 }
 function equal(a?: Slot, b?: Slot) {
-  return a && b ? same(a, b) : a === b;
+  return a && b
+    ? same(a, b) && identical(a.steps, b.steps) && identical(a.log, b.log)
+    : a === b;
+}
+const identical = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+function selectVersion<T>(
+  before: T,
+  local: T,
+  remote: T,
+  label: (v: T) => string,
+): T {
+  if (identical(before, local)) return remote;
+  if (identical(before, remote) || identical(local, remote)) return local;
+  const answer = prompt(
+    "Both devices edited the same item. Type 1 or 2 to keep a version, or cancel to pause sync.\n\n1 · This device · " +
+      label(local) +
+      "\n\n2 · Other device · " +
+      label(remote),
+  );
+  if (answer !== "1" && answer !== "2")
+    throw Error("Conflict paused. Tap Sync now to review.");
+  return answer === "1" ? local : remote;
+}
+function combine(a: Slot | undefined, b: Slot, c: Slot) {
+  const fields = selectVersion(a && slot(a), slot(b), slot(c), (v) =>
+    v ? describe(v) : "Removed",
+  )!;
+  const steps = selectVersion(
+    a?.steps,
+    b.steps,
+    c.steps,
+    (v) =>
+      fields.title +
+      " · " +
+      (v
+        ?.map((t) =>
+          [t.title, t.time, t.alert ? "reminder" : ""]
+            .filter(Boolean)
+            .join(" "),
+        )
+        .join(", ") || "No steps"),
+  );
+  if (!steps) return fields;
+  const log: Record<string, Mark> = {};
+  for (const d of new Set([
+    ...Object.keys(b.log || {}),
+    ...Object.keys(c.log || {}),
+  ])) {
+    const x = a?.log?.[d],
+      y = b.log?.[d],
+      z = c.log?.[d];
+    if (
+      y &&
+      z &&
+      !identical(x, y) &&
+      !identical(x, z) &&
+      steps.length &&
+      y.done.length &&
+      z.done.length
+    ) {
+      // Merge independent step taps relative to the last acknowledged checklist.
+      const done = steps
+        .filter((t) => {
+          const left = y.done.includes(t.id),
+            right = z.done.includes(t.id);
+          return left === !!x?.done.includes(t.id) ? right : left;
+        })
+        .map((t) => t.id);
+      if (done.length)
+        log[d] = {
+          status: done.length === steps.length ? "completed" : "partial",
+          done,
+          at: [y.at, z.at].sort().pop() || null,
+          honest: false,
+        };
+      continue;
+    }
+    const picked = selectVersion(
+      x,
+      y,
+      z,
+      (m) =>
+        fields.title +
+        " · " +
+        d +
+        " · " +
+        (m?.status || "Unchecked") +
+        " " +
+        (m?.done.length || 0) +
+        " steps",
+    );
+    if (picked) log[d] = picked;
+  }
+  return { ...fields, steps, log };
 }
 export function merge(base: Slot[], local: Slot[], remote: Slot[]) {
   const [old, here, there] = [base, local, remote].map(
@@ -118,21 +213,14 @@ export function merge(base: Slot[], local: Slot[], remote: Slot[]) {
     const a = old.get(id),
       b = here.get(id),
       c = there.get(id);
-    let value = b;
-    if (equal(a, b)) value = c;
-    else if (!equal(a, c) && !equal(b, c)) {
-      const label = (q?: Slot) => (q ? describe(q) : "Removed");
-      const choice = prompt(
-        "Both devices edited this quest. Type 1 or 2 to keep a version, or cancel to pause sync.\n\n1 · This device · " +
-          label(b) +
-          "\n\n2 · Other device · " +
-          label(c),
-      );
-      if (choice !== "1" && choice !== "2")
-        throw Error("Conflict paused. Tap Sync now to review.");
-      if (choice === "2") value = c;
-    }
-    if (value) out.push(value);
+    const value = equal(a, b)
+      ? c
+      : equal(a, c) || equal(b, c)
+        ? b
+        : b && c
+          ? combine(a, b, c)
+          : selectVersion(a, b, c, (q) => (q ? describe(q) : "Removed"));
+    if (value) out.push(reconcile(value));
   }
   return out;
 }
@@ -162,7 +250,8 @@ export function useScheduleSync(
         const raw = localStorage.getItem(name);
         if (!raw) return;
         const s: Session = JSON.parse(raw);
-        if (!phone) current.current.receive(parseWeek(serialize(s.items!)));
+        if (s.base.some((t) => !t.steps)) s.rev = "";
+        if (!phone) current.current.receive(parseSync(serialize(s.items!)));
         session.current = s;
         enable(true);
         tell("Connecting…");
@@ -197,16 +286,20 @@ export function useScheduleSync(
       return false;
     }
   }
+  const queued = useRef(false);
   const lastRead = useRef(0),
     lastActivity = useRef(Date.now());
   async function run(secret?: string, force = false) {
     if (
-      running.current ||
       conflict.current ||
       (!secret &&
         (!session.current || current.current.paused || document.hidden))
     )
       return;
+    if (running.current) {
+      queued.current = true;
+      return;
+    }
     running.current = true;
     if (secret) {
       wait(true);
@@ -216,10 +309,13 @@ export function useScheduleSync(
     const initial = secret ? { secret, base: [], rev: "" } : original!;
     const local = secret && !phone ? [] : current.current.items;
     try {
-      parseWeek(serialize(local));
+      parseSync(serialize(local));
       const routine =
         !secret && !force && serialize(local) === serialize(initial.base);
-      if (routine && Date.now() - lastRead.current < 10000) return;
+      if (routine && Date.now() - lastRead.current < 10000) {
+        if (status === "Saving…") tell("Synced");
+        return;
+      }
       if (!reserve("read", routine)) {
         tell("Automatic checks paused to save quota. Tap Sync now.");
         return;
@@ -234,13 +330,28 @@ export function useScheduleSync(
       )
         return;
       const combined = merge(initial.base, local, remote);
-      parseWeek(serialize(combined));
+      parseSync(serialize(combined));
       const byId = new Map(remote.map((q) => [q.id, q]));
       const upload =
         rev === "new" ||
         combined.length !== remote.length ||
         combined.some((q) => !equal(q, byId.get(q.id)));
       const version = upload ? await write(combined) : rev;
+      // A second tap can land while the first write is travelling. Rebase
+      // from the submitted local snapshot, fetching any remote changes again.
+      if (
+        upload &&
+        !secret &&
+        session.current &&
+        (session.current !== original ||
+          current.current.paused ||
+          serialize(current.current.items) !== serialize(local))
+      ) {
+        store({ ...session.current, base: local, rev: "" });
+        lastRead.current = 0;
+        queued.current = true;
+        return;
+      }
       if (
         session.current !== original ||
         (!secret && current.current.paused) ||
@@ -276,6 +387,10 @@ export function useScheduleSync(
       );
     } finally {
       running.current = false;
+      if (queued.current) {
+        queued.current = false;
+        queueMicrotask(() => void tick.current());
+      }
       wait(false);
     }
   }
@@ -312,7 +427,7 @@ export function useScheduleSync(
   }, [active]);
   useEffect(() => {
     if (!active || paused) return;
-    const t = setTimeout(() => void tick.current(), 180);
+    const t = setTimeout(() => void tick.current(), 300);
     return () => clearTimeout(t);
   }, [active, paused, fingerprint]);
   function disconnect() {

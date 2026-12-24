@@ -25,6 +25,8 @@ import {
   describe,
 } from "./transfer";
 import { useScheduleSync } from "./sync";
+import { Checklist, StepEditor } from "./TodayList";
+import { reconcile } from "./checklist";
 import css from "./week.module.css";
 const labels = [
   "Monday",
@@ -80,7 +82,14 @@ const cache = "dq-schedule-workspace";
 export default function Page() {
   const [today, init] = useState("");
   useEffect(() => {
-    queueMicrotask(() => init(key()));
+    const refresh = () => init(key());
+    queueMicrotask(refresh);
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
   return (
     <div className={css.planner}>{today && <Planner today={today} />}</div>
@@ -136,12 +145,21 @@ function Planner({ today }: { today: string }) {
     )
     .reduce((a, e) => a + e.end - e.start, 0);
   const stored = items.find((a) => a.id === editing?.id),
-    dirty = !!editing && (!stored || !same(stored, editing));
+    dirty =
+      !!editing &&
+      (!stored ||
+        !same(stored, editing) ||
+        JSON.stringify(stored.steps) !== JSON.stringify(editing.steps));
   function allow() {
     return !dirty || confirm("Discard the unsaved form edits?");
   }
   function choose(a: Slot | null) {
-    if (allow()) edit(a);
+    if (allow())
+      edit(
+        a && sync.active && !items.some((q) => q.id === a.id)
+          ? { ...a, steps: [], log: {} }
+          : a,
+      );
   }
   function persist(b: Slot[], a: Slot[]) {
     try {
@@ -199,6 +217,11 @@ function Planner({ today }: { today: string }) {
     }
   }
   function save(a: Slot) {
+    if (a.steps)
+      a = reconcile(
+        { ...a, steps: a.steps.map((t) => ({ ...t, title: t.title.trim() })) },
+        today,
+      );
     change(stored ? items.map((t) => (t.id === a.id ? a : t)) : [...items, a]);
     if (a.repeat.type === "one-time")
       move(shift(a.startDate, -weekday(a.startDate)));
@@ -265,7 +288,9 @@ function Planner({ today }: { today: string }) {
             <span>
               {editing
                 ? "Save or close this quest to resume updates."
-                : "Changes sync with your iPhone. Checkmarks and notes stay on your phone."}
+                : items.some((t) => !t.steps)
+                  ? "Reopen Daily Quest 2.0 on your iPhone to load subquests and checkmarks."
+                  : "Today’s checks and subquests sync with your iPhone."}
             </span>
           </>
         ) : demo ? (
@@ -402,6 +427,10 @@ function Planner({ today }: { today: string }) {
                         onClick={() => choose(a)}
                       >
                         <b>
+                          {a.log?.[shift(dates[i], offset)]?.status ===
+                          "completed"
+                            ? "✓ "
+                            : ""}
                           {overlap && <TriangleAlert size={12} />} {a.title}
                         </b>
                         <span>{offset ? "Until " + a.timeEnd : timing(a)}</span>
@@ -566,6 +595,12 @@ function Planner({ today }: { today: string }) {
                   ))}
                 </select>
               </label>
+              {sync.active && editing.steps && (
+                <StepEditor
+                  steps={editing.steps}
+                  onChange={(steps) => patch({ steps })}
+                />
+              )}
               {warning.length > 0 && (
                 <p className={css.warn}>
                   Overlaps another quest on {warning.join(", ")}.
@@ -573,14 +608,15 @@ function Planner({ today }: { today: string }) {
               )}
               {editing.repeat.type !== "one-time" && (
                 <p>
-                  Changes apply to the entire series. Step times stay as set on
-                  your phone.
+                  Schedule and subquest edits apply to the whole series.
+                  Checkmarks apply to today only.
                 </p>
               )}
               <button
                 className={css.primary}
                 disabled={
                   !editing.title.trim() ||
+                  editing.steps?.some((t) => !t.title.trim()) ||
                   !!(
                     editing.timeStart && editing.timeStart === editing.timeEnd
                   ) ||
@@ -593,6 +629,17 @@ function Planner({ today }: { today: string }) {
             </form>
           ) : (
             <>
+              {sync.active && (
+                <Checklist
+                  today={today}
+                  items={items.filter((s) => !work || s.category === "work")}
+                  colors={colors}
+                  choose={choose}
+                  save={(q) =>
+                    change(items.map((s) => (s.id === q.id ? q : s)))
+                  }
+                />
+              )}
               <h2>Week overview</h2>
               <div className={css.number}>
                 {Math.floor(hours / 60)}h {hours % 60 || ""}

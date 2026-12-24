@@ -9,7 +9,7 @@ export type Slot = Pick<
   | "priority"
   | "repeat"
   | "reminder"
-> & { startDate: string };
+> & { startDate: string } & import("./checklist").Details;
 export function slot(q: Slot | Quest): Slot {
   const startDate =
     q.startDate || ("createdAt" in q ? q.createdAt.slice(0, 10) : "");
@@ -161,7 +161,7 @@ export function layout(slots: Slot[], day: string) {
   const events = [-1, 0]
     .flatMap((offset) =>
       scheduled(qs, shift(day, offset)).flatMap((q) => {
-        const a = slot(q),
+        const a = slots.find((s) => s.id === q.id)!,
           from = a.timeStart
             ? minutes(a.timeStart)
             : a.timeEnd
