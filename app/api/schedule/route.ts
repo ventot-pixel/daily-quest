@@ -23,6 +23,7 @@ export async function GET(req: Request) {
     const result = await get(file, {
       access: "private",
       useCache: false,
+      headers: { "Accept-Encoding": "identity" },
       ifNoneMatch: req.headers.get("x-revision") || undefined,
     });
     if (!result) return reply(404);
@@ -49,7 +50,10 @@ export async function PUT(req: Request) {
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: rev !== "new",
-      ifMatch: rev === "new" ? undefined : rev,
+      // Compressed reads can prefix the same Blob digest with W/.
+      // Existing clients may still hold that representation in their cache.
+      ifMatch:
+        rev === "new" ? undefined : rev.replace(/^W\/("[0-9a-f]{32}")$/, "$1"),
       contentType: "application/octet-stream",
     });
     return new Response(null, {
