@@ -1,5 +1,5 @@
 export function toDateKey(date: Date = new Date()): string {
-  return date.toISOString().split('T')[0] // "YYYY-MM-DD"
+  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-') // "YYYY-MM-DD"
 }
 
 export function todayKey(): string {

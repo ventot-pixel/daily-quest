@@ -9,7 +9,8 @@ export default function Root() {
   const profile = useQuestStore(s => s.profile)
 
   useEffect(() => {
-    if (profile?.onboardingComplete) {
+    if (localStorage.getItem('dq-active') === '2') { router.replace('/v2'); return }
+    if (useQuestStore.getState().profile?.onboardingComplete) {
       router.replace('/today')
     } else {
       router.replace('/onboarding')

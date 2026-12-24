@@ -25,7 +25,8 @@ export default function TodayPage() {
   const [activeTask, setActiveTask] = useState<Task | null>(null)
 
   useEffect(() => {
-    if (!profile?.onboardingComplete) { router.replace('/onboarding'); return }
+    if (localStorage.getItem('dq-active') === '2' && !location.search.includes('classic=1')) { router.replace('/v2'); return }
+    if (!useQuestStore.getState().profile?.onboardingComplete) { router.replace('/onboarding'); return }
     ensureTodayRecord()
   }, [profile, router, ensureTodayRecord])
 
@@ -88,6 +89,10 @@ export default function TodayPage() {
           </div>
         </div>
 
+        <a href="/v2" style={{display:'block',margin:'0 20px 20px',color:'var(--green)',padding:'13px 15px',background:'var(--card)',borderRadius:14}}>
+          <strong>Open Daily Quest 2.0 →</strong>
+          <small style={{display:'block',color:'var(--text-secondary)'}}>Starts with a copy of your quests. Classic stays separate.</small>
+        </a>
         {/* Progress ring + stats */}
         <div style={{ padding: '0 20px 24px', display: 'flex', gap: 16, alignItems: 'center' }}>
           <ProgressRing size={100} strokeWidth={9} progress={progress} color="var(--green)">
