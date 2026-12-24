@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type Slot, slot, same, describe } from "./transfer";
 
-import { parseSync, reconcile, type Mark } from "./checklist";
+import { parseSync } from "./checklist";
 const endpoint = "/api/schedule";
 const encode = new TextEncoder();
 const hex = (bytes: ArrayBuffer) =>
@@ -151,60 +151,9 @@ function combine(a: Slot | undefined, b: Slot, c: Slot) {
         )
         .join(", ") || "No steps"),
   );
-  if (!steps) return fields;
-  const log: Record<string, Mark> = {};
-  for (const d of new Set([
-    ...Object.keys(b.log || {}),
-    ...Object.keys(c.log || {}),
-  ])) {
-    const x = a?.log?.[d],
-      y = b.log?.[d],
-      z = c.log?.[d];
-    if (
-      y &&
-      z &&
-      !identical(x, y) &&
-      !identical(x, z) &&
-      steps.length &&
-      y.done.length &&
-      z.done.length
-    ) {
-      // Merge independent step taps relative to the last acknowledged checklist.
-      const done = steps
-        .filter((t) => {
-          const left = y.done.includes(t.id),
-            right = z.done.includes(t.id);
-          return left === !!x?.done.includes(t.id) ? right : left;
-        })
-        .map((t) => t.id);
-      if (done.length)
-        log[d] = {
-          status: done.length === steps.length ? "completed" : "partial",
-          done,
-          at: [y.at, z.at].sort().pop() || null,
-          honest: false,
-        };
-      continue;
-    }
-    const picked = selectVersion(
-      x,
-      y,
-      z,
-      (m) =>
-        fields.title +
-        " · " +
-        d +
-        " · " +
-        (m?.status || "Unchecked") +
-        " " +
-        (m?.done.length || 0) +
-        " steps",
-    );
-    if (picked) log[d] = picked;
-  }
-  return { ...fields, steps, log };
+  return steps ? { ...fields, steps } : fields;
 }
-export function merge(base: Slot[], local: Slot[], remote: Slot[]) {
+export function merge(base: Slot[], local: Slot[], remote: Slot[], phone: boolean) {
   const [old, here, there] = [base, local, remote].map(
     (list) => new Map(list.map((t) => [t.id, t])),
   );
@@ -220,7 +169,10 @@ export function merge(base: Slot[], local: Slot[], remote: Slot[]) {
         : b && c
           ? combine(a, b, c)
           : selectVersion(a, b, c, (q) => (q ? describe(q) : "Removed"));
-    if (value) out.push(reconcile(value));
+    if (!value) continue;
+    // Desktop edits and undo must never write an older completion snapshot.
+    const progress = (phone ? b : c)?.log ?? {};
+    out.push(value.steps ? { ...value, log: progress } : value);
   }
   return out;
 }
@@ -329,7 +281,7 @@ export function useScheduleSync(
           serialize(current.current.items) !== serialize(local))
       )
         return;
-      const combined = merge(initial.base, local, remote);
+      const combined = merge(initial.base, local, remote, phone);
       parseSync(serialize(combined));
       const byId = new Map(remote.map((q) => [q.id, q]));
       const upload =

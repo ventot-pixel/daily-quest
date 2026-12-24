@@ -1,9 +1,7 @@
 import {
   type Data,
-  key,
   shift,
   range,
-  occurs,
   scheduled,
   blank,
 } from "../v2/model";
@@ -162,50 +160,4 @@ export function receiveWeek(data: Data, next: Slot[], today: string) {
     }
   }
   return { ...data, tasks, history };
-}
-export function toggle(s: Slot, date: string, id?: string) {
-  const checks = new Set(s.log?.[date]?.done);
-  const ids = (s.steps || []).map((t) => t.id);
-  const all = s.log?.[date]?.status === "completed";
-  if (id) {
-    if (checks.has(id)) checks.delete(id);
-    else checks.add(id);
-  }
-  const done = id ? ids.filter((i) => checks.has(i)) : all ? [] : ids;
-  const full = id ? done.length === ids.length : !all;
-  const log = { ...s.log };
-  if (full || done.length)
-    log[date] = {
-      status: full ? "completed" : "partial",
-      done,
-      at: new Date().toISOString(),
-      honest: !id,
-    };
-  else delete log[date];
-  return { ...s, log };
-}
-export function reconcile(s: Slot, date = key()): Slot {
-  if (!s.steps) return s;
-  const log: Record<string, Mark> = {};
-  for (const d of week(date)) {
-    const m = s.log?.[d];
-    if (!m) continue;
-    if (d !== date || !s.steps.length || !occurs(asQuest(s), date)) {
-      log[d] = m;
-      continue;
-    }
-    const done = s.steps.filter((t) => m.done.includes(t.id)).map((t) => t.id);
-    if (m.status === "completed" && !done.length) continue;
-    log[d] = {
-      ...m,
-      status:
-        done.length === s.steps.length
-          ? "completed"
-          : done.length
-            ? "partial"
-            : m.status,
-      done,
-    };
-  }
-  return { ...s, log };
 }

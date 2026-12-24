@@ -12,20 +12,18 @@ import {
 } from "lucide-react";
 import { uid, occurs } from "../v2/model";
 import { type Slot, asQuest, timing } from "./transfer";
-import { type StepInfo, toggle } from "./checklist";
+import { type StepInfo } from "./checklist";
 import css from "./week.module.css";
 
 export function Checklist({
   items,
   today,
   choose,
-  save,
   colors,
 }: {
   items: Slot[];
   today: string;
   choose: (s: Slot) => void;
-  save: (s: Slot) => void;
   colors: Record<string, string>;
 }) {
   const [open, expand] = useState<string[]>([]);
@@ -50,17 +48,15 @@ export function Checklist({
           full = mark?.status === "completed",
           steps = s.steps || [],
           visible = open.includes(s.id);
-        const check = (name: string, on: boolean, id?: string) => (
-          <button
-            type="button"
+        const status = (name: string, on: boolean) => (
+          <span
             className={css.tick}
-            role="checkbox"
-            aria-label={name}
-            aria-checked={on}
-            onClick={() => save(toggle(s, today, id))}
+            role="img"
+            aria-label={name + (on ? " completed" : " pending")}
+            data-done={on}
           >
-            {on && <Check size={15} strokeWidth={3} />}
-          </button>
+            {on ? <Check size={16} strokeWidth={3} /> : "–"}
+          </span>
         );
         return (
           <article
@@ -68,7 +64,7 @@ export function Checklist({
             style={{ "--tone": colors[s.category] } as React.CSSProperties}
           >
             <div className={css.questLine}>
-              {s.steps && check(s.title, full)}
+              {s.steps && status(s.title, full)}
               <button
                 className={css.questTitle}
                 aria-expanded={steps.length ? visible : undefined}
@@ -120,7 +116,7 @@ export function Checklist({
             {visible &&
               steps.map((t) => (
                 <div key={t.id} className={css.stepLine}>
-                  {check(t.title, full || !!mark?.done.includes(t.id), t.id)}
+                  {status(t.title, full || !!mark?.done.includes(t.id))}
                   <span>{t.title}</span>
                   <small>{t.time}</small>
                   {t.alert && <Bell size={13} />}

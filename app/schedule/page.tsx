@@ -26,7 +26,6 @@ import {
 } from "./transfer";
 import { useScheduleSync } from "./sync";
 import { Checklist, StepEditor } from "./TodayList";
-import { reconcile } from "./checklist";
 import css from "./week.module.css";
 const labels = [
   "Monday",
@@ -218,10 +217,10 @@ function Planner({ today }: { today: string }) {
   }
   function save(a: Slot) {
     if (a.steps)
-      a = reconcile(
-        { ...a, steps: a.steps.map((t) => ({ ...t, title: t.title.trim() })) },
-        today,
-      );
+      a = {
+        ...a,
+        steps: a.steps.map((t) => ({ ...t, title: t.title.trim() })),
+      };
     change(stored ? items.map((t) => (t.id === a.id ? a : t)) : [...items, a]);
     if (a.repeat.type === "one-time")
       move(shift(a.startDate, -weekday(a.startDate)));
@@ -290,7 +289,7 @@ function Planner({ today }: { today: string }) {
                 ? "Save or close this quest to resume updates."
                 : items.some((t) => !t.steps)
                   ? "Reopen Daily Quest 2.0 on your iPhone to load subquests and checkmarks."
-                  : "Today’s checks and subquests sync with your iPhone."}
+                  : "Edit quests here. Mark them done on your iPhone."}
             </span>
           </>
         ) : demo ? (
@@ -609,7 +608,7 @@ function Planner({ today }: { today: string }) {
               {editing.repeat.type !== "one-time" && (
                 <p>
                   Schedule and subquest edits apply to the whole series.
-                  Checkmarks apply to today only.
+                  Mark quests and steps done on your iPhone.
                 </p>
               )}
               <button
@@ -635,9 +634,6 @@ function Planner({ today }: { today: string }) {
                   items={items.filter((s) => !work || s.category === "work")}
                   colors={colors}
                   choose={choose}
-                  save={(q) =>
-                    change(items.map((s) => (s.id === q.id ? q : s)))
-                  }
                 />
               )}
               <h2>Week overview</h2>
