@@ -43,6 +43,7 @@ import {
 import { Clock, Dot, Editor, Pager, Seg, Sheet, Strip } from "./widgets";
 import { media, Pack, readPack } from "./media";
 import "./quest.css";
+import Transfer from "./Transfer";
 
 const tabs = ["Today", "Calendar", "Fitness", "Progress", "Me"],
   icons = [Sun, CalendarDays, Dumbbell, ChartNoAxesColumn, UserRound];
@@ -75,6 +76,7 @@ type Dialog =
   | "pins"
   | "pack"
   | "classic"
+  | "transfer"
   | "settings";
 type Photo = { date: string; src: string };
 export default function QuestPage() {
@@ -1047,6 +1049,7 @@ function App({ initial }: { initial: Data }) {
             />
           </label>
         )}
+        {row("Edit on computer", () => show("transfer"))}
         {row("Pinned dates", () => show("pins"), db.pinnedDates.length)}
         {row("Body goals", () => show("body"))}
         {row("Focus timer", () => show("focus"))}
@@ -1339,6 +1342,19 @@ function App({ initial }: { initial: Data }) {
             </label>
             <button className="primary">Pin date</button>
           </form>
+        </Sheet>
+      )}
+      {modal === "transfer" && (
+        <Sheet title="Edit on computer" close={close}>
+          <Transfer
+            tasks={db.tasks}
+            save={(tasks) => {
+              if (patch({ tasks })) {
+                close();
+                say("Schedule updated");
+              }
+            }}
+          />
         </Sheet>
       )}
       {modal === "classic" && (
