@@ -43,6 +43,8 @@ import {
 import { Clock, Dot, Editor, Pager, Seg, Sheet, Strip } from "./widgets";
 import { media, Pack, readPack } from "./media";
 import "./quest.css";
+import { useScheduleSync } from "../schedule/sync";
+import { apply, diff, slot } from "../schedule/transfer";
 import Transfer from "./Transfer";
 
 const tabs = ["Today", "Calendar", "Fitness", "Progress", "Me"],
@@ -164,6 +166,19 @@ function App({ initial }: { initial: Data }) {
   function patch(p: Partial<Data>) {
     return commit({ ...db, ...p });
   }
+  const slots = db.tasks.filter((q) => q.isActive).map(slot);
+  const sync = useScheduleSync(
+    true,
+    slots,
+    !!modal && modal !== "transfer",
+    (next) => {
+      const keep = new Set(next.map((q) => q.id));
+      const tasks = apply(db.tasks, diff(slots, next)).map((q) =>
+        q.isActive === keep.has(q.id) ? q : { ...q, isActive: keep.has(q.id) },
+      );
+      return patch({ tasks });
+    },
+  );
   function track(p: Health) {
     return patch({ health: { ...db.health, [today]: { ...health, ...p } } });
   }
@@ -1049,7 +1064,11 @@ function App({ initial }: { initial: Data }) {
             />
           </label>
         )}
-        {row("Edit on computer", () => show("transfer"))}
+        {row(
+          "Edit on computer",
+          () => show("transfer"),
+          sync.active ? <small>{sync.status}</small> : undefined,
+        )}
         {row("Pinned dates", () => show("pins"), db.pinnedDates.length)}
         {row("Body goals", () => show("body"))}
         {row("Focus timer", () => show("focus"))}
@@ -1347,6 +1366,7 @@ function App({ initial }: { initial: Data }) {
       {modal === "transfer" && (
         <Sheet title="Edit on computer" close={close}>
           <Transfer
+            sync={sync}
             tasks={db.tasks}
             save={(tasks) => {
               if (patch({ tasks })) {

@@ -2,12 +2,15 @@ import { useState } from "react";
 import { scheduleText, review, apply, describe } from "../schedule/transfer";
 import { type Quest } from "./model";
 export default function Transfer({
+  sync,
   tasks,
   save,
 }: {
+  sync: ReturnType<typeof import("../schedule/sync").useScheduleSync>;
   tasks: Quest[];
   save: (tasks: Quest[]) => void;
 }) {
+  const [secret, enter] = useState("");
   const [text, set] = useState(""),
     [msg, say] = useState(""),
     [manual, show] = useState(false);
@@ -24,6 +27,43 @@ export default function Transfer({
     }
   return (
     <>
+      <h3>Automatic schedule sync</h3>
+      <p>
+        Keep your schedule in sync with your Mac. Only schedule fields are
+        encrypted and saved to private Vercel storage. Photos, notes, health
+        logs and checkmarks stay here.
+      </p>
+      {sync.active ? (
+        <>
+          <p className="green gap">{sync.status}</p>
+          <button className="primary" onClick={sync.refresh}>
+            Sync now
+          </button>
+          <button onClick={sync.disconnect}>Disconnect this phone</button>
+        </>
+      ) : (
+        <>
+          <label>
+            Private sync key
+            <input
+              type="password"
+              autoComplete="off"
+              value={secret}
+              placeholder="DQ-…"
+              onChange={(e) => enter(e.target.value)}
+            />
+          </label>
+          <button
+            className="primary gap"
+            disabled={sync.busy || !secret.trim()}
+            onClick={() => void sync.connect(secret)}
+          >
+            Connect iPhone
+          </button>
+          <p role="status">{sync.status}</p>
+        </>
+      )}
+      <h3 className="gap">Manual transfer</h3>
       <p>
         Open <b>daily-quest-seven.vercel.app/schedule</b> on your computer. Copy
         your schedule here, then paste it on the computer.

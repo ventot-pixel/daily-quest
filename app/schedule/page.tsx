@@ -24,6 +24,7 @@ import {
   same,
   describe,
 } from "./transfer";
+import { useScheduleSync } from "./sync";
 import css from "./week.module.css";
 const labels = [
   "Monday",
@@ -96,13 +97,23 @@ function Planner({ today }: { today: string }) {
     [message, say] = useState(""),
     [work, filter] = useState(false),
     [undo, stack] = useState<Slot[][]>([]);
+  const sync = useScheduleSync(false, items, !!editing, (next) => {
+    baseline(next);
+    replace(next);
+    stack([]);
+    isDemo(false);
+    open("");
+    setText("");
+    sessionStorage.removeItem(cache);
+    return true;
+  });
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 4 * 60;
     queueMicrotask(() => {
       try {
         const raw = sessionStorage.getItem(cache);
-        if (raw) {
+        if (raw && !localStorage.getItem("dq-mac-sync")) {
           const a = JSON.parse(raw);
           baseline(a.base);
           replace(a.items);
@@ -140,10 +151,11 @@ function Planner({ today }: { today: string }) {
     }
   }
   function change(a: Slot[], keep = true) {
+    if (sync.active && !sync.stage(a)) return;
     if (keep) stack([...undo.slice(-29), items]);
     replace(a);
     edit(null);
-    if (!demo) persist(base, a);
+    if (!demo && !sync.active) persist(base, a);
   }
   function begin(t: string) {
     if (!allow()) return;
@@ -220,22 +232,43 @@ function Planner({ today }: { today: string }) {
         <span className={css.divider} />
         <span>Schedule</span>
         <div className={css.fill} />
-        <button onClick={() => begin("in")}>
-          <Smartphone size={17} />
-          {demo ? "Load iPhone schedule" : "Refresh from iPhone"}
-        </button>
-        <button
-          className={css.primary}
-          disabled={demo || !changes.length}
-          onClick={() => begin("out")}
-        >
-          Copy changes{" "}
-          {changes.length > 0 && !demo ? "(" + changes.length + ")" : ""}
-          <ArrowUpRight size={17} />
-        </button>
+        {sync.active ? (
+          <>
+            <strong role="status">{sync.status}</strong>
+            <button onClick={sync.refresh}>Sync now</button>
+            <button onClick={sync.disconnect}>Disconnect</button>
+          </>
+        ) : (
+          <>
+            <button className={css.primary} onClick={() => begin("sync")}>
+              Connect iPhone
+            </button>
+            <button onClick={() => begin("in")}>
+              <Smartphone size={17} />
+              {demo ? "Load iPhone schedule" : "Refresh from iPhone"}
+            </button>
+            <button
+              disabled={demo || !changes.length}
+              onClick={() => begin("out")}
+            >
+              Copy changes{" "}
+              {changes.length > 0 && !demo ? "(" + changes.length + ")" : ""}
+              <ArrowUpRight size={17} />
+            </button>
+          </>
+        )}{" "}
       </header>
       <div className={css.notice}>
-        {demo ? (
+        {sync.active ? (
+          <>
+            <strong>Auto-sync</strong>
+            <span>
+              {editing
+                ? "Save or close this quest to resume updates."
+                : "Changes sync with your iPhone. Checkmarks and notes stay on your phone."}
+            </span>
+          </>
+        ) : demo ? (
           <>
             <strong>Example week</strong>
             <span>
@@ -555,7 +588,7 @@ function Planner({ today }: { today: string }) {
                     !editing.repeat.days?.length)
                 }
               >
-                Save to draft
+                {sync.active ? "Save changes" : "Save to draft"}
               </button>
             </form>
           ) : (
@@ -606,15 +639,67 @@ function Planner({ today }: { today: string }) {
           <section role="dialog" aria-modal>
             <div className={css.row}>
               <h2>
-                {transfer === "in"
-                  ? "Load iPhone schedule"
-                  : "Review your draft"}
+                {transfer === "sync"
+                  ? "Connect iPhone"
+                  : transfer === "in"
+                    ? "Load iPhone schedule"
+                    : "Review your draft"}
               </h2>
               <button aria-label="Close" onClick={() => open("")}>
                 <X size={18} />
               </button>
             </div>
-            {transfer === "in" ? (
+            {transfer === "sync" ? (
+              <>
+                <p>
+                  Use the same private key on both devices. On iPhone, go to Me
+                  → Edit on computer. This browser will remember your key.
+                </p>
+                <label>
+                  Choose a local key file or paste below
+                  <input
+                    type="file"
+                    accept=".txt"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const value =
+                        file.size < 100 ? (await file.text()).trim() : "";
+                      if (!/^DQ-[a-f0-9]{64}$/.test(value)) {
+                        say("Choose your Daily Quest private key file.");
+                        setText("");
+                        return;
+                      }
+                      setText(value);
+                      say("Key ready on this device.");
+                    }}
+                  />
+                </label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  aria-label="Private sync key"
+                  placeholder="DQ-…"
+                  style={{ width: "100%", marginBottom: 15 }}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <button
+                  className={css.primary}
+                  disabled={sync.busy || !text.trim()}
+                  onClick={() => {
+                    if (
+                      !changes.length ||
+                      confirm("Replace this draft with your synced schedule?")
+                    )
+                      void sync.connect(text);
+                  }}
+                >
+                  Connect Mac
+                </button>
+                <p role="status">{sync.status}</p>
+              </>
+            ) : transfer === "in" ? (
               <>
                 <p>
                   On your iPhone open Daily Quest 2.0 → Me → Edit on computer →
