@@ -207,7 +207,7 @@ export function layout(slots: Slot[], day: string) {
     edge = 0;
   for (const e of events.filter((t) => t.timed)) {
     if (e.start >= edge) group = [];
-    const busy = group.filter((t) => Math.max(t.end, t.start + 30) > e.start);
+    const busy = group.filter((t) => t.end > e.start);
     while (busy.some((t) => t.lane === e.lane)) e.lane++;
     for (const t of busy)
       if (
@@ -219,7 +219,7 @@ export function layout(slots: Slot[], day: string) {
       )
         e.overlap = t.overlap = true;
     group.push(e);
-    edge = Math.max(edge, e.end, e.start + 30);
+    edge = Math.max(edge, e.end);
     const cols = Math.max(group[0].cols, e.lane + 1);
     for (const t of group) t.cols = cols;
   }

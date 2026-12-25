@@ -30,6 +30,7 @@ import { totals, TimeLog } from "../QuestTime";
 import { useScheduleSync } from "./sync";
 import { Checklist, StepEditor } from "./TodayList";
 import css from "./week.module.css";
+const minuteHeight = 2;
 const labels = [
   "Monday",
   "Tuesday",
@@ -171,7 +172,7 @@ function Planner({ today }: { today: string }) {
   const library = useLibrary(false, sync.active);
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 4 * 60;
+    if (scroll.current) scroll.current.scrollTop = 4 * 60 * minuteHeight;
     queueMicrotask(() => {
       try {
         const raw = sessionStorage.getItem(cache);
@@ -435,7 +436,12 @@ function Planner({ today }: { today: string }) {
                 </div>
               ))}
             </div>
-            <div className={css.grid}>
+            <div
+              className={css.grid}
+              style={
+                { "--hour": 60 * minuteHeight + "px" } as React.CSSProperties
+              }
+            >
               <div>
                 {range(24).map((h) => (
                   <small key={h}>{pad(h)}:00</small>
@@ -449,7 +455,9 @@ function Planner({ today }: { today: string }) {
                     if (e.target === e.currentTarget)
                       bump(
                         dates[i],
-                        e.clientY - e.currentTarget.getBoundingClientRect().top,
+                        (e.clientY -
+                          e.currentTarget.getBoundingClientRect().top) /
+                          minuteHeight,
                       );
                   }}
                 >
@@ -463,12 +471,13 @@ function Planner({ today }: { today: string }) {
                         aria-label={labels[i] + " " + a.title + " " + timing(a)}
                         title={a.title + " · " + timing(a)}
                         className={css.event}
+                        data-compact={(end - start) * minuteHeight < 28}
                         style={
                           {
                             "--tone": colors[a.category],
-                            "--duration": end - start + "px",
-                            top: Math.min(start, 1409),
-                            height: Math.max(end - start - 3, 29),
+                            "--duration": (end - start) * minuteHeight + "px",
+                            top: start * minuteHeight,
+                            height: "var(--duration)",
                             left: "calc(" + (lane * 100) / cols + "% + 2px)",
                             width: "calc(" + 100 / cols + "% - 4px)",
                             outline:

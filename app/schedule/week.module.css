@@ -180,23 +180,23 @@
 }
 .grid small {
   display: block;
-  height: 60px;
+  height: var(--hour);
   font-size: 11px;
   text-align: right;
   padding: 4px 9px;
   color: var(--muted);
 }
 .day {
-  height: 1440px;
+  height: calc(24 * var(--hour));
   position: relative;
   border-right: 1px solid var(--rule);
-  background: repeating-linear-gradient(
+  background: linear-gradient(
     to bottom,
-    transparent 0 29px,
-    #17171a 29px 30px,
-    transparent 30px 59px,
-    var(--rule) 59px 60px
-  );
+    transparent calc(50% - 1px),
+    #17171a calc(50% - 1px) 50%,
+    transparent 50% calc(100% - 1px),
+    var(--rule) calc(100% - 1px)
+  ) 0 0 / 100% var(--hour);
   cursor: crosshair;
 }
 .day .event {
@@ -439,8 +439,20 @@
   color: #c3c3cd;
 }
 .day .event {
+  box-sizing: border-box;
+  min-height: 0;
+  outline-offset: -2px;
   padding-inline: 7px;
   padding-top: clamp(1px, calc(var(--duration) - 34px), 9px);
+}
+.day .event[data-compact="true"] {
+  padding-block: 0;
+  border-radius: 4px;
+  justify-content: center;
+  font-size: 12px;
+}
+.event[data-compact="true"] span {
+  display: none;
 }
 .planner .item i {
   width: 4px;
