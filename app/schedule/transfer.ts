@@ -84,13 +84,18 @@ export function parseWeek(text: string): Slot[] {
 }
 export const same = (a: Slot, b: Slot) =>
   JSON.stringify(slot(a)) === JSON.stringify(slot(b));
-type Change = { before: Slot | null; after: Slot };
+type Change =
+  | { before: Slot | null; after: Slot }
+  | { before: Slot; after: null };
 export function diff(base: Slot[], draft: Slot[]): Change[] {
   const byId = new Map(base.map((q) => [q.id, q]));
-  return draft.flatMap((q) => {
+  const edits: Change[] = draft.flatMap((q) => {
     const before = byId.get(q.id) || null;
+    byId.delete(q.id);
     return before && same(q, before) ? [] : [{ before, after: q }];
   });
+  for (const before of byId.values()) edits.push({ before, after: null });
+  return edits;
 }
 export function changeText(changes: Change[]) {
   return JSON.stringify({ format: "DQ-edit-1", changes });
@@ -106,25 +111,36 @@ export function review(text: string, quests: Quest[]) {
     throw Error("Paste changes from the desktop editor.");
   const seen = new Set<string>();
   const changes: Change[] = src.changes.map((item: Change) => {
-    const after = check(item.after),
+    const after = item.after === null ? null : check(item.after),
       before = item.before === null ? null : check(item.before);
-    const current = quests.find((q) => q.id === after.id);
+    const id = after?.id ?? before?.id;
+    if (!id || (before && before.id !== id))
+      throw Error("Invalid quest change.");
+    const current = quests.find((q) => q.id === id);
     if (
-      seen.has(after.id) ||
+      seen.has(id) ||
       (before ? !current?.isActive || !same(slot(current), before) : !!current)
     )
       throw Error(
         "Schedule changed or already applied. Copy a fresh schedule to your computer.",
       );
-    seen.add(after.id);
+    seen.add(id);
+    if (!after && before) return { before, after: null };
+    if (!after) throw Error("Missing quest.");
     return { before, after };
   });
   return changes;
 }
 export function apply(qs: Quest[], changes: Change[]) {
   const out = qs.slice();
-  for (const { after } of changes) {
-    const i = out.findIndex((q) => q.id === after.id);
+  for (const change of changes) {
+    const { after } = change;
+    const id = (change.after ?? change.before).id;
+    const i = out.findIndex((q) => q.id === id);
+    if (!after) {
+      if (i >= 0) out[i] = { ...out[i], isActive: false };
+      continue;
+    }
     if (i < 0) out.push(asQuest(after));
     else out[i] = { ...out[i], ...after };
   }

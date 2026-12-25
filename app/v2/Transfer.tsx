@@ -30,8 +30,8 @@ export default function Transfer({
       <h3>Automatic schedule sync</h3>
       <p>
         Keep your schedule in sync with your Mac. Your schedule, subquests and
-        seven days of checkmarks and quest times sync through encrypted storage. Photos, notes,
-        health logs and older history stay here.
+        seven days of checkmarks and quest times sync through encrypted storage.
+        Photos, notes, health logs and older history stay here.
       </p>
       {sync.active ? (
         <>
@@ -109,12 +109,16 @@ export default function Transfer({
       {error && <p className="red">{error}</p>}
       {changes.map(({ before, after }) => (
         <div
-          key={after.id}
+          key={after?.id ?? before?.id}
           className="card"
           style={{ background: "var(--sub)", overflowWrap: "anywhere" }}
         >
           <small>{before ? describe(before) : "New quest"}</small>
-          <p>{describe(after)}</p>
+          {after ? (
+            <p>{describe(after)}</p>
+          ) : (
+            <p className="red">Remove from schedule</p>
+          )}
         </div>
       ))}
       {!!changes.length && (

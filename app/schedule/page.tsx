@@ -9,6 +9,7 @@ import {
   Smartphone,
   ArrowUpRight,
   Undo2,
+  Trash2,
   X,
   TriangleAlert,
 } from "lucide-react";
@@ -94,6 +95,56 @@ export default function Page() {
   }, []);
   return (
     <div className={css.planner}>{today && <Planner today={today} />}</div>
+  );
+}
+function RemoveQuest({
+  quest,
+  paired,
+  remove,
+}: {
+  quest: Slot;
+  paired: boolean;
+  remove: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming)
+    return (
+      <button
+        type="button"
+        className={css.remove}
+        onClick={() => setConfirming(true)}
+      >
+        <Trash2 size={16} /> Remove quest
+      </button>
+    );
+  return (
+    <div
+      className={css.confirmRemove}
+      role="group"
+      aria-label="Confirm quest removal"
+    >
+      <strong>Remove “{quest.title}”?</strong>
+      <p>
+        {quest.repeat.type === "one-time"
+          ? "This removes the quest"
+          : "This removes the entire recurring series"}{" "}
+        {paired ? "from your Mac and iPhone." : "from this draft."} Your iPhone
+        keeps past checkmarks and time logs.
+      </p>
+      {quest.sessions?.some((s) => !s.stop) && (
+        <p>
+          A session is running. Stop it on your iPhone under Progress → Time.
+        </p>
+      )}
+      <div className={css.row}>
+        <button type="button" onClick={() => setConfirming(false)}>
+          Cancel
+        </button>
+        <button type="button" className={css.remove} onClick={remove}>
+          Confirm removal
+        </button>
+      </div>
+    </div>
   );
 }
 function Planner({ today }: { today: string }) {
@@ -630,6 +681,14 @@ function Planner({ today }: { today: string }) {
               >
                 {sync.active ? "Save changes" : "Save to draft"}
               </button>
+              {stored && (
+                <RemoveQuest
+                  key={stored.id}
+                  quest={stored}
+                  paired={sync.active}
+                  remove={() => change(items.filter((q) => q.id !== stored.id))}
+                />
+              )}
             </form>
           ) : (
             <>
@@ -783,8 +842,9 @@ function Planner({ today }: { today: string }) {
             ) : (
               <>
                 {changes.map((c) => (
-                  <p key={c.after.id}>
-                    <b>{c.before ? "Update" : "Add"}</b> {describe(c.after)}
+                  <p key={(c.after ?? c.before).id}>
+                    <b>{!c.after ? "Remove" : c.before ? "Update" : "Add"}</b>{" "}
+                    {describe(c.after ?? c.before)}
                   </p>
                 ))}
                 <p>
