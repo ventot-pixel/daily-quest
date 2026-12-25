@@ -9,7 +9,7 @@ import type {
 } from "@/types";
 import { moves, plans, names, times } from "./exercises";
 
-export type Step = Subtask & { time?: string; alert?: boolean; move?: number };
+export type Step = Subtask & { time?: string; duration?: number; alert?: boolean; move?: number };
 export type Quest = Omit<Task, "subtasks"> & {
   subtasks: Step[];
   startDate?: string;

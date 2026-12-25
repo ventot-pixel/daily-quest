@@ -1,3 +1,4 @@
+import { DurationFields, StepTimer } from "../StepTimer";
 import { useState } from "react";
 import {
   Check,
@@ -120,6 +121,9 @@ export function Checklist({
                   <span>{t.title}</span>
                   <small>{t.time}</small>
                   {t.alert && <Bell size={13} />}
+                  {t.duration && (
+                    <StepTimer seconds={t.duration} title={t.title} />
+                  )}
                 </div>
               ))}
           </article>
@@ -175,6 +179,12 @@ export function StepEditor({
                 <X size={15} />
               </button>
             </div>
+            <DurationFields
+              title={t.title}
+              seconds={t.duration}
+              change={(duration) => patch({ duration })}
+            />
+            <small>Start time (optional)</small>
             <div className={css.row}>
               <input
                 type="time"

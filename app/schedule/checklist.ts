@@ -12,6 +12,7 @@ export type StepInfo = {
   id: string;
   title: string;
   time?: string;
+  duration?: number;
   alert?: boolean;
 };
 export type Mark = {
@@ -29,6 +30,8 @@ function checkedStep(s: StepInfo): StepInfo {
     !s.id ||
     typeof s.title !== "string" ||
     !s.title.trim() ||
+    (s.duration !== undefined &&
+      (!Number.isInteger(s.duration) || s.duration < 1 || s.duration > 59999)) ||
     (s.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.time))
   )
     throw Error("Check subquest names and times.");
@@ -39,6 +42,7 @@ function step(s: StepInfo): StepInfo {
     id: s.id,
     title: s.title,
     time: s.time || undefined,
+    duration: s.duration,
     alert: s.alert || undefined,
   };
 }

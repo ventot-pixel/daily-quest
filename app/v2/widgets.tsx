@@ -9,6 +9,7 @@ import {
   Pause,
   RotateCcw,
 } from "lucide-react";
+import { DurationFields } from "../StepTimer";
 import { days } from "./exercises";
 import {
   Quest,
@@ -336,7 +337,7 @@ export function Editor({
           })}
         </div>
       )}
-      <small>Steps · optional times and in-app reminders</small>
+      <small>Steps · countdowns and optional start times</small>
       {q.subtasks.map((v, i) => {
         const change = (p: Partial<typeof v>) =>
           patch({
@@ -345,37 +346,47 @@ export function Editor({
             ),
           });
         return (
-          <div className="row" key={v.id} style={{ gap: 3, marginTop: 6 }}>
-            <input
-              aria-label={"Step " + (i + 1)}
-              value={v.title}
-              onChange={(e) => change({ title: e.target.value })}
+          <div key={v.id} style={{ marginTop: 14 }}>
+            <div className="row">
+              <input
+                aria-label={"Step " + (i + 1)}
+                value={v.title}
+                onChange={(e) => change({ title: e.target.value })}
+              />
+            </div>
+            <DurationFields
+              title={v.title}
+              seconds={v.duration}
+              change={(duration) => change({ duration })}
             />
-            <input
-              aria-label="Step time"
-              type="time"
-              value={v.time || ""}
-              onChange={(e) => change({ time: e.target.value })}
-            />
-            <button
-              type="button"
-              aria-label="Step reminder"
-              aria-pressed={!!v.alert}
-              className={"tap " + (v.alert ? "green" : "dim")}
-              onClick={() => change({ alert: !v.alert })}
-            >
-              <Bell size={16} />
-            </button>
-            <button
-              type="button"
-              aria-label="Remove step"
-              className="tap"
-              onClick={() =>
-                patch({ subtasks: q.subtasks.filter((t) => t !== v) })
-              }
-            >
-              <X size={15} />
-            </button>
+            <div className="row">
+              <small className="grow">Start time</small>
+              <input
+                aria-label="Step time"
+                type="time"
+                value={v.time || ""}
+                onChange={(e) => change({ time: e.target.value })}
+              />
+              <button
+                type="button"
+                aria-label="Step reminder"
+                aria-pressed={!!v.alert}
+                className={"tap " + (v.alert ? "green" : "dim")}
+                onClick={() => change({ alert: !v.alert })}
+              >
+                <Bell size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="Remove step"
+                className="tap"
+                onClick={() =>
+                  patch({ subtasks: q.subtasks.filter((t) => t !== v) })
+                }
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         );
       })}

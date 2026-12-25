@@ -26,7 +26,13 @@ async function keys(secret: string) {
 }
 const serialize = (slots: Slot[]) =>
   JSON.stringify({ format: "DQ-week-1", slots });
-type Session = { secret: string; base: Slot[]; rev: string; items?: Slot[] };
+type Session = {
+  format?: number;
+  secret: string;
+  base: Slot[];
+  rev: string;
+  items?: Slot[];
+};
 // Shared by tabs on one device. Count attempted requests, including failures,
 // over the current UTC day and the preceding 31 days. Reserve reads for edits.
 function reserve(kind: "read" | "write", routine = false) {
@@ -94,7 +100,7 @@ async function exchange(s: Session, start = false) {
         ...init,
         method: "PUT",
         keepalive: raw.byteLength < 60000,
-        headers: { authorization, "x-revision": rev, "x-dq-format": "2" },
+        headers: { authorization, "x-revision": rev, "x-dq-format": "3" },
         body: new Blob([iv, raw]),
       });
       if (!r.ok)
@@ -145,7 +151,12 @@ function combine(a: Slot | undefined, b: Slot, c: Slot) {
       " · " +
       (v
         ?.map((t) =>
-          [t.title, t.time, t.alert ? "reminder" : ""]
+          [
+            t.title,
+            t.time,
+            t.duration && t.duration + "s",
+            t.alert ? "reminder" : "",
+          ]
             .filter(Boolean)
             .join(" "),
         )
@@ -153,7 +164,12 @@ function combine(a: Slot | undefined, b: Slot, c: Slot) {
   );
   return steps ? { ...fields, steps } : fields;
 }
-export function merge(base: Slot[], local: Slot[], remote: Slot[], phone: boolean) {
+export function merge(
+  base: Slot[],
+  local: Slot[],
+  remote: Slot[],
+  phone: boolean,
+) {
   const [old, here, there] = [base, local, remote].map(
     (list) => new Map(list.map((t) => [t.id, t])),
   );
@@ -202,7 +218,7 @@ export function useScheduleSync(
         const raw = localStorage.getItem(name);
         if (!raw) return;
         const s: Session = JSON.parse(raw);
-        if (s.base.some((t) => !t.steps)) s.rev = "";
+        if (s.base.some((t) => !t.steps) || s.format !== 3) s.rev = "";
         if (!phone) current.current.receive(parseSync(serialize(s.items!)));
         session.current = s;
         enable(true);
@@ -318,10 +334,12 @@ export function useScheduleSync(
         throw Error("Reload to continue sync.");
       if (
         secret ||
+        original?.format !== 3 ||
         version !== initial.rev ||
         serialize(initial.base) !== serialize(combined)
       )
         store({
+          format: 3,
           secret: initial.secret,
           base: combined,
           rev: version,

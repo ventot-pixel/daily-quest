@@ -45,6 +45,7 @@ import { media, Pack, readPack } from "./media";
 import "./quest.css";
 import { useScheduleSync } from "../schedule/sync";
 import { project, receiveWeek } from "../schedule/checklist";
+import { StepTimer } from "../StepTimer";
 import Transfer from "./Transfer";
 
 const tabs = ["Today", "Calendar", "Fitness", "Progress", "Me"],
@@ -143,7 +144,7 @@ function App({ initial }: { initial: Data }) {
   useEffect(() => {
     if (!notice?.transient) return;
     const timeout = window.setTimeout(() => {
-      setNotice((current) => current === notice ? undefined : current);
+      setNotice((current) => (current === notice ? undefined : current));
     }, 2500);
     return () => window.clearTimeout(timeout);
   }, [notice]);
@@ -337,19 +338,24 @@ function App({ initial }: { initial: Data }) {
           <div className="sub">
             {q.notes && <p className="sm gap">{q.notes}</p>}
             {q.subtasks.map((t) => (
-              <button
-                key={t.id}
-                className="line"
-                disabled={!now}
-                onClick={() => update(q, t.id)}
-              >
-                <Dot on={full || !!r.subtaskCompletions?.[t.id]} />
-                <span className="grow">{t.title}</span>
-                <small>
-                  {t.time}
-                  {t.alert && <Bell size={14} />}
-                </small>
-              </button>
+              <div className="line" key={t.id}>
+                <button
+                  className="row grow"
+                  style={{ minHeight: 40 }}
+                  disabled={!now}
+                  onClick={() => update(q, t.id)}
+                >
+                  <Dot on={full || !!r.subtaskCompletions?.[t.id]} />
+                  <span className="grow">{t.title}</span>
+                  <small>
+                    {t.time}
+                    {t.alert && <Bell size={14} />}
+                  </small>
+                </button>
+                {t.duration && (
+                  <StepTimer title={t.title} seconds={t.duration} />
+                )}
+              </div>
             ))}
             {q.plan !== undefined && (
               <button
@@ -662,6 +668,9 @@ function App({ initial }: { initial: Data }) {
                               : s.time}
                         </small>
                       </button>
+                      {s.duration && (
+                        <StepTimer title={s.title} seconds={s.duration} />
+                      )}
                       <ChevronRight size={16} />
                     </div>
                   );
