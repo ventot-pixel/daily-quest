@@ -10,6 +10,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { DurationFields } from "../StepTimer";
+import { totals } from "../QuestTime";
+import { Guide } from "../Guide";
 import { days } from "./exercises";
 import {
   Quest,
@@ -337,6 +339,8 @@ export function Editor({
           })}
         </div>
       )}
+      <p>{totals(q)}</p>
+      <Guide title={q.title} steps={q.subtasks} />
       <small>Steps · countdowns and optional start times</small>
       {q.subtasks.map((v, i) => {
         const change = (p: Partial<typeof v>) =>
@@ -354,6 +358,7 @@ export function Editor({
                 onChange={(e) => change({ title: e.target.value })}
               />
             </div>
+            <Guide title={v.title} />
             <DurationFields
               title={v.title}
               seconds={v.duration}

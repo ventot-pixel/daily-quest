@@ -1,0 +1,97 @@
+:global(#phone) button.open,
+button.open.open {
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  color: var(--a, #64eaa3);
+  cursor: pointer;
+  font-size: 13px;
+  min-width: 36px;
+  min-height: 40px;
+  padding: 4px;
+}
+.gallery {
+  background: #19191d;
+  color: white;
+  border: 1px solid #37373d;
+  border-radius: 20px;
+  max-height: 88dvh;
+  width: min(760px, 95vw);
+  padding: 0 16px 18px;
+  margin: auto;
+  font: 500 15px system-ui;
+  overscroll-behavior: contain;
+}
+.gallery::backdrop {
+  background: #000c;
+}
+.gallery header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  background: #19191d;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.gallery button,
+.gallery input {
+  display: block;
+  color: white;
+  background: #2c2c32;
+  padding: 10px;
+  border-radius: 12px;
+  border: 0;
+  margin: 4px 0;
+  cursor: pointer;
+}
+.gallery > button,
+.gallery input {
+  width: 100%;
+  text-align: left;
+}
+.gallery h3 {
+  margin: 8px 0;
+  font-size: 17px;
+}
+.gallery section {
+  margin-bottom: 20px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pair img {
+  border-radius: 12px;
+  width: 100%;
+  max-height: 46dvh;
+  object-fit: contain;
+  background: #101012;
+}
+.pair figure {
+  margin: 0;
+}
+.gallery small,
+.gallery figcaption {
+  color: #bcbcc5;
+  font-size: 13px;
+  margin: 6px 0;
+  display: block;
+}
+.gallery a {
+  color: #69efa3;
+}
+@media (max-width: 540px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .pair img {
+    max-height: 27dvh;
+  }
+}

@@ -1,3 +1,5 @@
+import { Guide } from "../Guide";
+import { QuestTime } from "../QuestTime";
 import { DurationFields, StepTimer } from "../StepTimer";
 import { useState } from "react";
 import {
@@ -114,6 +116,12 @@ export function Checklist({
                 <Pencil size={15} />
               </button>
             </div>
+            <div
+              style={{ display: "flex", alignItems: "center", paddingLeft: 8 }}
+            >
+              <Guide title={s.title} steps={steps} />
+              <QuestTime plan={s} date={today} entries={s.sessions} />
+            </div>
             {visible &&
               steps.map((t) => (
                 <div key={t.id} className={css.stepLine}>
@@ -121,6 +129,7 @@ export function Checklist({
                   <span>{t.title}</span>
                   <small>{t.time}</small>
                   {t.alert && <Bell size={13} />}
+                  <Guide compact title={t.title} />
                   {t.duration && (
                     <StepTimer seconds={t.duration} title={t.title} />
                   )}
@@ -179,6 +188,7 @@ export function StepEditor({
                 <X size={15} />
               </button>
             </div>
+            <Guide title={t.title} />
             <DurationFields
               title={t.title}
               seconds={t.duration}

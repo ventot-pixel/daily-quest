@@ -30,7 +30,7 @@ export default function Transfer({
       <h3>Automatic schedule sync</h3>
       <p>
         Keep your schedule in sync with your Mac. Your schedule, subquests and
-        seven days of checkmarks sync through encrypted storage. Photos, notes,
+        seven days of checkmarks and quest times sync through encrypted storage. Photos, notes,
         health logs and older history stay here.
       </p>
       {sync.active ? (

@@ -1,0 +1,72 @@
+.time,
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--dim, var(--muted));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 12px 9px;
+}
+.time > div,
+.item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:global(#phone) button.start,
+:global(#phone) button.stop,
+button.start.start,
+button.stop.stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-height: 38px;
+  border-radius: 20px;
+  padding: 0 14px;
+  font-weight: 650;
+  font-size: 14px;
+  background: #16382b;
+  color: #7af0b4;
+}
+:global(#phone) button.stop,
+button.stop.stop {
+  background: #46232e;
+  color: #ffadc0;
+}
+.logged {
+  font-weight: 600;
+  color: var(--fg, var(--ink));
+  margin-top: 3px;
+}
+.log select {
+  width: 100%;
+  margin: 12px 0;
+}
+.log p {
+  font-size: 14px;
+  margin: 12px 0;
+}
+.day {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 14px 0 2px;
+  color: var(--a, #63eaa2);
+}
+.item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line, var(--rule));
+}
+.item b,
+.item strong {
+  font-size: 14px;
+  color: var(--fg, var(--ink));
+  display: block;
+  margin-bottom: 4px;
+}
+.item strong {
+  white-space: nowrap;
+  margin-left: auto;
+}

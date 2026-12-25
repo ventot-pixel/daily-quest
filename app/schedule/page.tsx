@@ -24,6 +24,8 @@ import {
   same,
   describe,
 } from "./transfer";
+import { Guide, Library, useLibrary } from "../Guide";
+import { totals, TimeLog } from "../QuestTime";
 import { useScheduleSync } from "./sync";
 import { Checklist, StepEditor } from "./TodayList";
 import css from "./week.module.css";
@@ -115,6 +117,7 @@ function Planner({ today }: { today: string }) {
     sessionStorage.removeItem(cache);
     return true;
   });
+  const library = useLibrary(false, sync.active);
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 4 * 60;
@@ -245,7 +248,7 @@ function Planner({ today }: { today: string }) {
           : [];
       })
     : [];
-  return (
+  const screen = (
     <>
       <header>
         <div className={css.brand}>
@@ -594,6 +597,8 @@ function Planner({ today }: { today: string }) {
                   ))}
                 </select>
               </label>
+              <p>{totals(editing)}</p>
+              <Guide title={editing.title} steps={editing.steps} />
               {sync.active && editing.steps && (
                 <StepEditor
                   steps={editing.steps}
@@ -607,8 +612,8 @@ function Planner({ today }: { today: string }) {
               )}
               {editing.repeat.type !== "one-time" && (
                 <p>
-                  Schedule and subquest edits apply to the whole series.
-                  Mark quests and steps done on your iPhone.
+                  Schedule and subquest edits apply to the whole series. Mark
+                  quests and steps done on your iPhone.
                 </p>
               )}
               <button
@@ -628,6 +633,14 @@ function Planner({ today }: { today: string }) {
             </form>
           ) : (
             <>
+              {sync.active && (
+                <details style={{ marginBottom: 15 }}>
+                  <summary style={{ cursor: "pointer" }}>
+                    Quest time log · last 7 days
+                  </summary>
+                  <TimeLog entries={items.flatMap((s) => s.sessions || [])} />
+                </details>
+              )}
               {sync.active && (
                 <Checklist
                   today={today}
@@ -669,6 +682,7 @@ function Planner({ today }: { today: string }) {
                       <small>
                         {timing(a)} · {repeatLabel(a)}
                       </small>
+                      <small>{totals(a)}</small>
                     </span>
                     <ChevronRight size={15} />
                   </button>
@@ -806,4 +820,5 @@ function Planner({ today }: { today: string }) {
       )}
     </>
   );
+  return <Library.Provider value={library}>{screen}</Library.Provider>;
 }

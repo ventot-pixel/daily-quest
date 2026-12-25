@@ -1,10 +1,4 @@
-import {
-  type Data,
-  shift,
-  range,
-  scheduled,
-  blank,
-} from "../v2/model";
+import { type Data, key, shift, range, scheduled, blank } from "../v2/model";
 import type { DayTask } from "@/types";
 import { type Slot, slot, asQuest, parseWeek } from "./transfer";
 
@@ -21,7 +15,11 @@ export type Mark = {
   at: string | null;
   honest: boolean;
 };
-export type Details = { steps?: StepInfo[]; log?: Record<string, Mark> };
+export type Details = {
+  sessions?: import("../QuestTime").Session[];
+  steps?: StepInfo[];
+  log?: Record<string, Mark>;
+};
 const week = (today: string) => range(7).map((i) => shift(today, i - 6));
 function checkedStep(s: StepInfo): StepInfo {
   if (
@@ -31,7 +29,9 @@ function checkedStep(s: StepInfo): StepInfo {
     typeof s.title !== "string" ||
     !s.title.trim() ||
     (s.duration !== undefined &&
-      (!Number.isInteger(s.duration) || s.duration < 1 || s.duration > 59999)) ||
+      (!Number.isInteger(s.duration) ||
+        s.duration < 1 ||
+        s.duration > 59999)) ||
     (s.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.time))
   )
     throw Error("Check subquest names and times.");
@@ -50,7 +50,25 @@ export function parseSync(text: string) {
   const slots = parseWeek(text);
   const raw = JSON.parse(text).slots as Slot[];
   return slots.map((s, i) => {
-    const { steps, log } = raw[i];
+    const { steps, log, sessions } = raw[i];
+    if (
+      sessions !== undefined &&
+      (!Array.isArray(sessions) ||
+        sessions.some(
+          (r) =>
+            !r ||
+            r.quest !== s.id ||
+            typeof r.title !== "string" ||
+            !Number.isSafeInteger(r.start) ||
+            r.start < 0 ||
+            r.start > 8640000000000000 ||
+            (r.stop !== undefined &&
+              (!Number.isSafeInteger(r.stop) ||
+                r.stop < r.start ||
+                r.stop > 8640000000000000)),
+        ))
+    )
+      throw Error("Invalid quest time log.");
     if (!steps) return s;
     const list = steps.map(checkedStep);
     if (new Set(list.map((t) => t.id)).size !== list.length)
@@ -72,7 +90,7 @@ export function parseSync(text: string) {
         honest: !!m.honest,
       };
     }
-    return { ...s, steps: list, log: entries };
+    return { ...s, steps: list, log: entries, sessions };
   });
 }
 export function project(data: Data, today: string): Slot[] {
@@ -96,7 +114,17 @@ export function project(data: Data, today: string): Slot[] {
             honest: !!r.honestCheck,
           };
       }
-      return { ...slot(q), steps: q.subtasks.map(step), log };
+      const recent = (data.sessions || []).filter(
+        (s) =>
+          s.quest === q.id &&
+          (!s.stop || dates.includes(key(new Date(s.start)))),
+      );
+      return {
+        ...slot(q),
+        steps: q.subtasks.map(step),
+        log,
+        sessions: recent.length ? recent : undefined,
+      };
     });
 }
 export function receiveWeek(data: Data, next: Slot[], today: string) {

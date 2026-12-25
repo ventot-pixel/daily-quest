@@ -46,6 +46,8 @@ import "./quest.css";
 import { useScheduleSync } from "../schedule/sync";
 import { project, receiveWeek } from "../schedule/checklist";
 import { StepTimer } from "../StepTimer";
+import { Library, Guide, useLibrary } from "../Guide";
+import { QuestTime, TimeLog, type Session } from "../QuestTime";
 import Transfer from "./Transfer";
 
 const tabs = ["Today", "Calendar", "Fitness", "Progress", "Me"],
@@ -133,7 +135,7 @@ function App({ initial }: { initial: Data }) {
     [modal, show] = useState<Dialog>(),
     [selected, select] = useState<Quest>(),
     [notice, setNotice] = useState<{ text: string; transient: boolean }>(),
-    [pack, setPack] = useState<Pack>({}),
+    [personalPack, setPack] = useState<Pack>({}),
     [photos, setPhotos] = useState<Photo[]>([]),
     [index, at] = useState(0),
     [warmIndex, warming] = useState(0),
@@ -184,6 +186,20 @@ function App({ initial }: { initial: Data }) {
     !!modal && modal !== "transfer",
     (next) => commit(receiveWeek(db, next, today)),
   );
+  const guides = useLibrary(true, sync.active);
+  const pack = { ...guides, ...personalPack };
+  function toggleSession(entry: Session) {
+    const rows = db.sessions || [];
+    const exists = rows.includes(entry);
+    if (!exists && rows.some((s) => s.quest === entry.quest && !s.stop)) return;
+    patch({
+      sessions: exists
+        ? rows.map((s) =>
+            s === entry ? { ...s, stop: Math.max(s.start, Date.now()) } : s,
+          )
+        : [...rows, entry],
+    });
+  }
   function track(p: Health) {
     return patch({ health: { ...db.health, [today]: { ...health, ...p } } });
   }
@@ -334,6 +350,15 @@ function App({ initial }: { initial: Data }) {
             </button>
           )}
         </div>
+        <div className="questTools">
+          <Guide title={q.title} steps={q.subtasks} />
+          <QuestTime
+            plan={q}
+            entries={db.sessions}
+            date={date}
+            toggle={now ? toggleSession : undefined}
+          />
+        </div>
         {open && (
           <div className="sub">
             {q.notes && <p className="sm gap">{q.notes}</p>}
@@ -352,6 +377,7 @@ function App({ initial }: { initial: Data }) {
                     {t.alert && <Bell size={14} />}
                   </small>
                 </button>
+                <Guide title={t.title} compact />
                 {t.duration && (
                   <StepTimer title={t.title} seconds={t.duration} />
                 )}
@@ -884,13 +910,23 @@ function App({ initial }: { initial: Data }) {
       hi = Math.max(...chart);
     return (
       <>
-        {title("Progress", format(dates[0]) + " – " + format(today))}
+        {title(
+          "Progress",
+          mode === 3
+            ? "All recorded sessions"
+            : format(dates[0]) + " – " + format(today),
+        )}
         <Seg
-          options={["Quests", "Weight", "Report"]}
+          options={["Quests", "Weight", "Report", "Time"]}
           value={mode}
           on={modeTo}
         />
-        {mode === 0 ? (
+        {mode === 3 ? (
+          <>
+            <h2 className="gap">Quest time log</h2>
+            <TimeLog entries={db.sessions} stop={toggleSession} />
+          </>
+        ) : mode === 0 ? (
           <>
             <div className="card">
               <small>Average on tracked days</small>
@@ -1117,7 +1153,7 @@ function App({ initial }: { initial: Data }) {
       say("Could not save this image. Try a smaller JPEG.");
     }
   }
-  return (
+  const screen = (
     <div id="phone" className={profile.theme === "light" ? "light" : ""}>
       <main>{[todayScreen, calendar, fitness, progress, me][tab]()}</main>
       <nav>
@@ -1417,4 +1453,5 @@ function App({ initial }: { initial: Data }) {
       )}
     </div>
   );
+  return <Library.Provider value={pack}>{screen}</Library.Provider>;
 }

@@ -100,7 +100,7 @@ async function exchange(s: Session, start = false) {
         ...init,
         method: "PUT",
         keepalive: raw.byteLength < 60000,
-        headers: { authorization, "x-revision": rev, "x-dq-format": "3" },
+        headers: { authorization, "x-revision": rev, "x-dq-format": "4" },
         body: new Blob([iv, raw]),
       });
       if (!r.ok)
@@ -115,7 +115,10 @@ async function exchange(s: Session, start = false) {
 }
 function equal(a?: Slot, b?: Slot) {
   return a && b
-    ? same(a, b) && identical(a.steps, b.steps) && identical(a.log, b.log)
+    ? same(a, b) &&
+        identical(a.steps, b.steps) &&
+        identical(a.log, b.log) &&
+        identical(a.sessions, b.sessions)
     : a === b;
 }
 const identical = (a: unknown, b: unknown) =>
@@ -188,7 +191,11 @@ export function merge(
     if (!value) continue;
     // Desktop edits and undo must never write an older completion snapshot.
     const progress = (phone ? b : c)?.log ?? {};
-    out.push(value.steps ? { ...value, log: progress } : value);
+    out.push(
+      value.steps
+        ? { ...value, log: progress, sessions: (phone ? b : c)?.sessions }
+        : value,
+    );
   }
   return out;
 }
@@ -218,7 +225,7 @@ export function useScheduleSync(
         const raw = localStorage.getItem(name);
         if (!raw) return;
         const s: Session = JSON.parse(raw);
-        if (s.base.some((t) => !t.steps) || s.format !== 3) s.rev = "";
+        if (s.base.some((t) => !t.steps) || s.format !== 4) s.rev = "";
         if (!phone) current.current.receive(parseSync(serialize(s.items!)));
         session.current = s;
         enable(true);
@@ -334,12 +341,12 @@ export function useScheduleSync(
         throw Error("Reload to continue sync.");
       if (
         secret ||
-        original?.format !== 3 ||
+        original?.format !== 4 ||
         version !== initial.rev ||
         serialize(initial.base) !== serialize(combined)
       )
         store({
-          format: 3,
+          format: 4,
           secret: initial.secret,
           base: combined,
           rev: version,

@@ -694,3 +694,20 @@
 #phone .quest {
   color: inherit;
 }
+#phone .questTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 9px 5px;
+}
+#phone .questTools > div {
+  padding: 0;
+  flex: 1;
+}
+#phone .questTools button {
+  min-height: 40px;
+  font-size: 13px;
+}
+#phone .sub .line {
+  gap: 5px;
+}
